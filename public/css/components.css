@@ -360,6 +360,10 @@ html[lang="ar"] .nav__language {
   transform: none
 }
 
+.mobile-menu[hidden] {
+  display: none;
+}
+
 .mobile-menu__links {
   display: flex;
   flex-direction: column;

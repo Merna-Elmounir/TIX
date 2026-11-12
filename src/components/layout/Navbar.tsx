@@ -15,6 +15,7 @@ export function Navbar({ arabic = false }: { arabic?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const wasOpenRef = useRef(false);
 
   const localized = arabic
@@ -26,17 +27,21 @@ export function Navbar({ arabic = false }: { arabic?: boolean }) {
     : links;
 
   const isArabic = arabic || pathname === '/ar' || pathname.startsWith('/ar/');
-  const languageHref = isArabic ? '/' : '/ar/';
+  const languageHref = isArabic ? '/' : '/ar';
   const languageLabel = isArabic ? 'EN' : 'AR';
   const languageAccessibleName = isArabic ? 'Switch to English' : 'التبديل إلى العربية';
 
   useEffect(() => {
+    if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setOpen(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [open]);
 
   // Close the mobile menu after route navigation and return focus only when it was open.
   useEffect(() => {
@@ -44,9 +49,56 @@ export function Navbar({ arabic = false }: { arabic?: boolean }) {
   }, [pathname]);
 
   useEffect(() => {
+    if (!open) return;
+    const menu = menuRef.current;
+    if (!menu) return;
+
+    const background = Array.from(document.body.children).filter(
+      (element): element is HTMLElement =>
+        element instanceof HTMLElement && element !== menu && !element.contains(menu),
+    );
+    const previousInert = background.map((element) => element.inert);
+    const previousOverflow = document.body.style.overflow;
+
+    background.forEach((element) => {
+      element.inert = true;
+    });
+    document.body.style.overflow = 'hidden';
+    menu.querySelector<HTMLElement>('.mobile-menu__links a')?.focus();
+
+    return () => {
+      background.forEach((element, index) => {
+        element.inert = previousInert[index];
+      });
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open]);
+
+  useEffect(() => {
     if (wasOpenRef.current && !open) buttonRef.current?.focus({ preventScroll: true });
     wasOpenRef.current = open;
   }, [open]);
+
+  const handleMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Tab') return;
+
+    const menu = menuRef.current;
+    if (!menu) return;
+    const focusable = Array.from(
+      menu.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+    );
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (!first || !last) {
+      event.preventDefault();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
@@ -64,7 +116,7 @@ export function Navbar({ arabic = false }: { arabic?: boolean }) {
       >
         <div className="container">
           <div className="nav__inner">
-            <Link href={arabic ? '/ar/' : '/'} className="nav__logo" aria-label="TIX Home">
+            <Link href={arabic ? '/ar' : '/'} className="nav__logo" aria-label="TIX Home">
               <Image
                 src="/assets/images/tix.webp"
                 alt="TIX Logo"
@@ -132,6 +184,7 @@ export function Navbar({ arabic = false }: { arabic?: boolean }) {
       </nav>
 
       <div
+        ref={menuRef}
         className={`mobile-menu${open ? ' open' : ''}`}
         id="mobile-menu"
         role="dialog"
@@ -139,6 +192,7 @@ export function Navbar({ arabic = false }: { arabic?: boolean }) {
         aria-label={arabic ? 'التنقل' : 'Navigation'}
         hidden={!open}
         dir={arabic ? 'rtl' : undefined}
+        onKeyDown={handleMenuKeyDown}
       >
         <nav className="mobile-menu__links">
           {localized.map((link) => (

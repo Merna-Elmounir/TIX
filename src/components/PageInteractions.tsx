@@ -142,6 +142,39 @@ export function PageInteractions({ page }: { page: 'home' | 'about' | 'services'
   }, { dependencies: [page], revertOnUpdate: true });
 
   useEffect(() => {
+    if (page !== 'about') return;
+    const main = document.querySelector<HTMLElement>('#main-content');
+    if (!main) return;
+
+    let refreshFrame: number | undefined;
+    const scheduleRefresh = () => {
+      if (refreshFrame !== undefined) return;
+      refreshFrame = window.requestAnimationFrame(() => {
+        refreshFrame = undefined;
+        ScrollTrigger.refresh();
+      });
+    };
+    const images = Array.from(main.querySelectorAll('img'));
+    const pendingImages = images.filter((image) => !image.complete);
+    pendingImages.forEach((image) => {
+      image.addEventListener('load', scheduleRefresh);
+      image.addEventListener('error', scheduleRefresh);
+    });
+    const resizeObserver = new ResizeObserver(scheduleRefresh);
+    resizeObserver.observe(main);
+    scheduleRefresh();
+
+    return () => {
+      if (refreshFrame !== undefined) window.cancelAnimationFrame(refreshFrame);
+      pendingImages.forEach((image) => {
+        image.removeEventListener('load', scheduleRefresh);
+        image.removeEventListener('error', scheduleRefresh);
+      });
+      resizeObserver.disconnect();
+    };
+  }, [page]);
+
+  useEffect(() => {
     const cleanups: Array<() => void> = [];
     const on = <T extends EventTarget>(target: T | null, type: string, listener: EventListenerOrEventListenerObject) => { if (target) { target.addEventListener(type, listener); cleanups.push(() => target.removeEventListener(type, listener)); } };
     const form = document.querySelector<HTMLFormElement>('.contact-form form');

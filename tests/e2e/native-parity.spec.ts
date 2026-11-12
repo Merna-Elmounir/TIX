@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const routes = ['/', '/ar', '/about', '/services', '/work', '/contact'];
-const legacyRoutes = ['/pages/about.html', '/pages/services.html', '/pages/work.html', '/pages/contact.html'];
+const legacyRoutes = ['/index.html', '/ar/index.html', '/pages/about.html', '/pages/services.html', '/pages/work.html', '/pages/contact.html'];
 
 test.describe('native route parity', () => {
   for (const route of routes) {
@@ -20,17 +20,26 @@ test.describe('native route parity', () => {
 
 
   test('language switch remains visible on every public route', async ({ page }) => {
+    await page.goto('/ar/', { waitUntil: 'networkidle' });
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/ar');
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://tixstudio.com/ar');
+
     for (const route of routes) {
       await page.goto(route, { waitUntil: 'networkidle' });
       const languageSwitch = page.locator('#main-nav .nav__language');
       await expect(languageSwitch).toBeVisible();
-      await expect(languageSwitch).toHaveAttribute('href', route === '/ar' ? '/' : '/ar/');
+      const expectedPath = route === '/ar' ? '/' : '/ar';
+      await expect(languageSwitch).toHaveAttribute('href', expectedPath);
+      await languageSwitch.click();
+      await expect.poll(() => new URL(page.url()).pathname).toBe(expectedPath);
     }
   });
 
   test('Studio images use root asset URLs and contain no migration placeholders', async ({ page }) => {
     await page.goto('/about', { waitUntil: 'networkidle' });
-    await expect(page.locator('.refused__left > img')).toBeVisible();
+    const perfumeImage = page.locator('.refused__left > img');
+    await perfumeImage.scrollIntoViewIfNeeded();
+    await expect(perfumeImage).toBeVisible();
     await expect(page.locator('.bts__grid .bts__img')).toHaveCount(5);
     await expect(page.locator('.refused__left > div, .bts__grid .bts__img > div')).toHaveCount(0);
     const invalidSources = await page.locator('.impact-hero img, .touchpoints img, .connection img, .refused img, .bts img').evaluateAll((images) =>
@@ -41,6 +50,14 @@ test.describe('native route parity', () => {
       (images as HTMLImageElement[]).filter((image) => !image.complete || image.naturalWidth === 0).map((image) => image.getAttribute('src')),
     );
     expect(brokenImages).toEqual([]);
+    const imageSources = await page.locator('.impact-hero img, .touchpoints img, .connection img, .refused img, .bts img').evaluateAll((images) =>
+      images.map((image) => image.getAttribute('src') || ''),
+    );
+    const imageStatuses = await Promise.all(imageSources.map(async (src) => ({
+      src,
+      status: (await page.request.get(new URL(src, page.url()).toString())).status(),
+    })));
+    expect(imageStatuses).toEqual(imageSources.map((src) => ({ src, status: 200 })));
   });
 
   test('Studio touchpoint cards respond to scroll progress', async ({ page }) => {
@@ -49,9 +66,17 @@ test.describe('native route parity', () => {
     await expect(section.locator('[data-flight-card]')).toHaveCount(4);
     await section.evaluate((element) => {
       const top = element.getBoundingClientRect().top + window.scrollY;
-      window.scrollTo(0, top + element.clientHeight * 0.42);
+      window.scrollTo({ top: top + element.clientHeight * 0.42, behavior: 'instant' });
     });
-    await page.waitForTimeout(350);
+    await expect.poll(async () => {
+      const opacities = await section.locator('[data-flight-card]').evaluateAll((elements) =>
+        elements.map((element) => Number.parseFloat(getComputedStyle(element).opacity)),
+      );
+      return opacities.some((opacity) => opacity > 0.85);
+    }).toBe(true);
+    const stageBox = await section.locator('.touchpoints__stage').boundingBox();
+    expect(stageBox?.y).toBeGreaterThanOrEqual(-1);
+    expect(stageBox?.y).toBeLessThanOrEqual(1);
     const cards = await section.locator('[data-flight-card]').evaluateAll((elements) => elements.map((element) => ({
       opacity: Number.parseFloat(getComputedStyle(element).opacity),
       transform: getComputedStyle(element).transform,
@@ -62,17 +87,41 @@ test.describe('native route parity', () => {
   test('mobile navigation opens and closes with Escape', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/', { waitUntil: 'networkidle' });
-    await page.locator('.nav__burger').click();
-    await expect(page.locator('#mobile-menu')).toBeVisible();
+    const burger = page.locator('.nav__burger');
+    const menu = page.locator('#mobile-menu');
+    await burger.click();
+    await expect(menu).toBeVisible();
+    await expect(burger).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#main-content')).toHaveAttribute('inert', '');
+    await expect(menu.locator('.mobile-menu__links a').first()).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(menu.locator('.mobile-menu__cta a')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(menu.locator('.mobile-menu__links a').first()).toBeFocused();
     await page.keyboard.press('Escape');
-    await expect(page.locator('#mobile-menu')).toBeHidden();
+    await expect(menu).toBeHidden();
+    await expect(burger).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#main-content')).not.toHaveAttribute('inert', '');
+    await expect(burger).toBeFocused();
+
+    await burger.click();
+    await expect(menu).toBeVisible();
+    await menu.locator('.mobile-menu__links a[href="/about"]').click();
+    await expect.poll(() => new URL(page.url()).pathname).toBe('/about');
+    await expect(menu).toBeHidden();
+    await expect(burger).toHaveAttribute('aria-expanded', 'false');
   });
 
   for (const route of legacyRoutes) {
     test(`${route} redirects to the clean route`, async ({ page }) => {
       const response = await page.goto(route, { waitUntil: 'networkidle' });
       expect(response?.status()).toBe(200);
-      expect(new URL(page.url()).pathname).not.toBe(route);
+      const expectedPath = route === '/index.html'
+        ? '/'
+        : route === '/ar/index.html'
+          ? '/ar'
+          : route.replace('/pages', '').replace('.html', '');
+      await expect.poll(() => new URL(page.url()).pathname).toBe(expectedPath);
       await expect(page.locator('#main-nav')).toBeVisible();
     });
   }
@@ -113,39 +162,110 @@ test.describe('native route parity', () => {
   });
 
   test('Contact is one centered form section and retains the shared footer', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/contact', { waitUntil: 'networkidle' });
-    await expect(page.locator('#main-content > section')).toHaveCount(1);
-    await expect(page.locator('.contact-hero, .contact-footer-section')).toHaveCount(0);
     const formCard = page.locator('.contact-single-section .contact-form');
-    await expect(formCard).toBeVisible();
-    const rect = await formCard.boundingBox();
-    expect(rect).not.toBeNull();
-    expect(Math.abs((rect!.x + rect!.width / 2) - 720)).toBeLessThan(45);
-    await expect(formCard.locator('input[name="name"]')).toBeVisible();
-    await expect(formCard.locator('input[name="email"]')).toBeVisible();
-    await expect(formCard.locator('input[name="building"]')).toBeVisible();
-    await expect(formCard.locator('textarea[name="help"]')).toBeVisible();
+    const viewports = [
+      { width: 1440, height: 900 },
+      { width: 1024, height: 768 },
+      { width: 768, height: 1024 },
+      { width: 390, height: 844 },
+      { width: 375, height: 812 },
+    ];
+    await page.goto('/contact', { waitUntil: 'networkidle' });
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
+      await expect(page.locator('#main-content > section')).toHaveCount(1);
+      await expect(page.locator('.contact-hero, .contact-footer-section')).toHaveCount(0);
+      await expect(formCard).toBeVisible();
+      const rect = await formCard.boundingBox();
+      expect(rect).not.toBeNull();
+      expect(Math.abs((rect!.x + rect!.width / 2) - viewport.width / 2)).toBeLessThan(8);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await expect(formCard.locator('input[name="name"]')).toBeVisible();
+      await expect(formCard.locator('input[name="email"]')).toBeVisible();
+      await expect(formCard.locator('input[name="building"]')).toBeVisible();
+      await expect(formCard.locator('textarea[name="help"]')).toBeVisible();
+    }
     await expect(page.locator('.tix-footer')).toHaveCount(1);
+    await expect(page.locator('.tix-footer')).toBeVisible();
+    const footerFollowsMain = await page.evaluate(() => {
+      const main = document.querySelector('#main-content');
+      const footer = document.querySelector('.tix-footer');
+      return Boolean(main && footer && (main.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING));
+    });
+    expect(footerFollowsMain).toBe(true);
+  });
+
+  test('Contact form submits to the contact API', async ({ page }) => {
+    await page.route('**/api/contact', async (route) => {
+      expect(route.request().method()).toBe('POST');
+      expect(route.request().postDataJSON()).toMatchObject({
+        name: 'Test Sender',
+        email: 'sender@example.com',
+        building: 'A new campaign',
+        help: 'We are planning a launch this quarter.',
+      });
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+    });
+    await page.goto('/contact', { waitUntil: 'networkidle' });
+    await page.locator('input[name="name"]').fill('Test Sender');
+    await page.locator('input[name="email"]').fill('sender@example.com');
+    await page.locator('input[name="building"]').fill('A new campaign');
+    await page.locator('textarea[name="help"]').fill('We are planning a launch this quarter.');
+    await page.locator('.form-submit').click();
+    await expect(page.locator('.form-status')).toHaveText('Message sent. We will be in touch soon.');
+  });
+
+  test('Studio touchpoint cards remain visible with reduced motion', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/about', { waitUntil: 'networkidle' });
+    const cards = page.locator('[data-touchpoints] [data-flight-card]');
+    await expect(cards).toHaveCount(4);
+    const opacities = await cards.evaluateAll((items) =>
+      items.map((item) => Number.parseFloat(getComputedStyle(item).opacity)),
+    );
+    expect(opacities.every((opacity) => opacity > 0.9)).toBeTruthy();
+    await expect(page.locator('[data-touchpoints] .touchpoints__copy h2')).toBeVisible();
   });
 
   test('Studio Touchpoints do not remain as an empty black scroll section', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/about', { waitUntil: 'networkidle' });
-    const section = page.locator('[data-touchpoints]');
-    const stage = section.locator('.touchpoints__stage');
-    await expect(stage).toBeVisible();
-    await expect(section.locator('[data-flight-card]')).toHaveCount(4);
-    await section.evaluate((element) => {
-      const top = element.getBoundingClientRect().top + window.scrollY;
-      window.scrollTo(0, top + element.clientHeight * 0.7);
-    });
-    await page.waitForTimeout(500);
-    await expect(stage).toHaveClass(/is-entered/);
-    const cardOpacities = await section.locator('[data-flight-card]').evaluateAll((items) =>
-      items.map((item) => Number.parseFloat(getComputedStyle(item).opacity)),
-    );
-    expect(cardOpacities.every((opacity) => opacity > 0.9)).toBeTruthy();
+    const viewports = [
+      { width: 1440, height: 900 },
+      { width: 1024, height: 768 },
+      { width: 768, height: 1024 },
+      { width: 390, height: 844 },
+      { width: 375, height: 812 },
+    ];
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
+      await page.goto('/about', { waitUntil: 'networkidle' });
+      const section = page.locator('[data-touchpoints]');
+      const stage = section.locator('.touchpoints__stage');
+      await expect(stage).toBeVisible();
+      await expect(section.locator('[data-flight-card]')).toHaveCount(4);
+      await section.evaluate((element) => {
+        const top = element.getBoundingClientRect().top + window.scrollY;
+        window.scrollTo({ top: top + element.clientHeight - window.innerHeight, behavior: 'instant' });
+      });
+      await expect(stage).toHaveClass(/is-entered/);
+      await expect.poll(async () => {
+        const cards = await section.locator('[data-flight-card]').evaluateAll((items) =>
+          items.map((item) => {
+            const rect = item.getBoundingClientRect();
+            return {
+              opacity: Number.parseFloat(getComputedStyle(item).opacity),
+              loaded: (item as HTMLImageElement).complete && (item as HTMLImageElement).naturalWidth > 0,
+              onScreen: rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth,
+            };
+          }),
+        );
+        return cards.every((card) => card.opacity > 0.9 && card.loaded && card.onScreen);
+      }).toBe(true);
+      const stageBox = await stage.boundingBox();
+      expect(stageBox?.y).toBeGreaterThanOrEqual(-1);
+      expect(stageBox?.y).toBeLessThanOrEqual(1);
+      await expect(section.locator('.touchpoints__copy h2')).toBeVisible();
+    }
   });
 
 });
