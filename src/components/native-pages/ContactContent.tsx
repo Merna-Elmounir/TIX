@@ -16,7 +16,6 @@ export function ContactContent() {
           min-h-[760px]
           items-center justify-center
           overflow-visible
-          bg-[#eee1e0]
           px-5 py-20
           sm:px-10 sm:py-24
           lg:px-16 lg:py-28
@@ -29,17 +28,13 @@ export function ContactContent() {
             pointer-events-none absolute inset-0 z-0
             bg-[url('/assets/images/Group%20109.webp')]
             bg-cover bg-center
-            opacity-45 mix-blend-multiply
+            opacity-100
           "
           aria-hidden="true"
         />
 
-        {/* Soft overlay */}
         <div
-          className="
-            pointer-events-none absolute inset-0 z-0
-            bg-[radial-gradient(ellipse_at_50%_15%,rgba(255,255,255,0.45),transparent_65%)]
-          "
+          className="pointer-events-none absolute inset-0 z-[1] bg-[rgba(165,7,13,0.58)]"
           aria-hidden="true"
         />
 
