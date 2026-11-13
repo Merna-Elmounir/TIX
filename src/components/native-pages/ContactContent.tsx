@@ -16,29 +16,29 @@ export function ContactContent() {
           min-h-[760px]
           items-center justify-center
           overflow-visible
-          bg-[linear-gradient(180deg,#eee1e0_0%,#a96d70_45%,#160b0d_100%)]
+          bg-[#eee1e0]
           px-5 py-20
           sm:px-10 sm:py-24
           lg:px-16 lg:py-28
         "
         aria-labelledby="contact-form-heading"
       >
-        {/* Background glow */}
+        {/* Background image */}
         <div
           className="
-            pointer-events-none absolute inset-0 -z-10
-            bg-[radial-gradient(ellipse_at_50%_15%,rgba(255,235,226,0.35),transparent_65%)]
+            pointer-events-none absolute inset-0 z-0
+            bg-[url('/assets/images/Group%20109.webp')]
+            bg-cover bg-center
+            opacity-45 mix-blend-multiply
           "
           aria-hidden="true"
         />
 
-        {/* Pattern */}
+        {/* Soft overlay */}
         <div
           className="
-            pointer-events-none absolute inset-0 -z-10
-            bg-[url('/assets/images/Group%20109.webp')]
-            bg-cover bg-center
-            opacity-15 mix-blend-multiply
+            pointer-events-none absolute inset-0 z-0
+            bg-[radial-gradient(ellipse_at_50%_15%,rgba(255,255,255,0.45),transparent_65%)]
           "
           aria-hidden="true"
         />
@@ -47,7 +47,7 @@ export function ContactContent() {
         <div
           className="
             contact-single-section__inner
-            relative mx-auto flex w-full
+            relative z-10 mx-auto flex w-full
             max-w-[1100px]
             flex-col items-center
           "
