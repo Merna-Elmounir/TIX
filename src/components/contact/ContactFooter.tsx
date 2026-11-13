@@ -26,7 +26,7 @@ function InfoLabel({ children, large = false }: { children: React.ReactNode; lar
 
 export function ContactFooter() {
   return (
-    <section className="relative isolate min-h-[1040px] overflow-hidden bg-[#180506] text-white sm:min-h-[1040px] max-[640px]:!h-[430px] max-[640px]:!min-h-0" data-contact-footer aria-label="Contact information">
+    <section className="relative isolate w-screen min-h-[1040px] overflow-hidden bg-[#180506] text-white sm:min-h-[1040px] max-[640px]:!h-[430px] max-[640px]:!min-h-0" data-contact-footer aria-label="Contact information">
       <div className="absolute inset-0 -z-20 bg-[linear-gradient(180deg,#bd8d8e_0%,#6c3337_24%,#30080d_54%,#060606_100%)]" aria-hidden="true" />
       <div className="absolute inset-x-0 top-0 -z-10 h-[42%] bg-[radial-gradient(ellipse_at_50%_0%,rgba(255,235,226,0.35),transparent_68%)]" aria-hidden="true" />
       <div className="relative mx-auto flow-root min-h-[1040px] w-full max-w-[1440px] !px-5 !pb-5 !pt-0 sm:min-h-[1040px] sm:!px-10 sm:!pt-0 lg:!px-16 max-[640px]:!absolute max-[640px]:!inset-0 max-[640px]:!h-[430px] max-[640px]:!min-h-0 max-[640px]:!px-4 max-[640px]:!pt-0">
