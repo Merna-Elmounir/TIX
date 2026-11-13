@@ -519,7 +519,7 @@
   place-items: center;
   overflow: hidden;
   padding: calc(var(--nav-height, 82px) + clamp(2.5rem, 7vh, 5rem)) 1.25rem clamp(3rem, 7vh, 5rem);
-  background: rgba(165, 7, 13, 0.72);
+  background: rgba(165, 7, 13, 0.25);
 }
 
 .contact-single-section__glow {

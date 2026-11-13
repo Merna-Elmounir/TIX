@@ -34,7 +34,7 @@ export function ContactContent() {
         />
 
         <div
-          className="pointer-events-none absolute inset-0 z-[1] bg-[rgba(165,7,13,0.58)]"
+          className="pointer-events-none absolute inset-0 z-[1] bg-[rgba(165,7,13,0.2)]"
           aria-hidden="true"
         />
 
