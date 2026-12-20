@@ -53,11 +53,14 @@
 }
 
 html {
-  scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
   text-size-adjust: 100%;
   -webkit-text-size-adjust: 100%
+}
+
+html[data-scroll-behavior="smooth"] {
+  scroll-behavior: smooth;
 }
 
 body {

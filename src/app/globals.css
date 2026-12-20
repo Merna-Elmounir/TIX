@@ -27,6 +27,9 @@
 
   html {
     overflow-x: hidden;
+  }
+
+  html[data-scroll-behavior="smooth"] {
     scroll-behavior: smooth;
   }
 
